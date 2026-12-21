@@ -1397,7 +1397,47 @@ public class SaverTest extends BaseModuleContextSensitiveTest {
 		item = saver.saveMapping(new CacheService(conceptService, oclConceptService), update, oclMapping);
 		assertThat(item, hasProperty("state", equalTo(ItemState.UP_TO_DATE)));
 	}
-	
+
+	@Test
+	public void importMapping_shouldSkipConceptAnswerIfNotUpdatedSinceLastImport() throws Exception {
+		assertMappingUpdatedOnlyIfChanged(MapType.Q_AND_A);
+	}
+
+	@Test
+	public void importMapping_shouldSkipConceptSetMemberIfNotUpdatedSinceLastImport() throws Exception {
+		assertMappingUpdatedOnlyIfChanged(MapType.SET);
+	}
+
+	/**
+	 * Imports a mapping between two concepts, then imports it again unchanged (expect UP_TO_DATE)
+	 * and with a later updated_on (expect UPDATED).
+	 */
+	private void assertMappingUpdatedOnlyIfChanged(String mapType) throws Exception {
+		Import update = importService.getLastImport();
+		importService.saveItem(saver.saveConcept(new CacheService(conceptService, oclConceptService), update, newOclConcept()));
+		importService.saveItem(saver.saveConcept(new CacheService(conceptService, oclConceptService), update, newOtherOclConcept()));
+
+		OclMapping oclMapping = new OclMapping();
+		oclMapping.setExternalId("dde0d8cb-b44b-4901-90e6-e5066488814f");
+		oclMapping.setMapType(mapType);
+		oclMapping.setFromConceptUrl("/orgs/CIELTEST/sources/CIELTEST/concepts/1001/");
+		oclMapping.setToConceptUrl("/orgs/CIELTEST/sources/CIELTEST/concepts/1002/");
+		oclMapping.setUrl("/orgs/CIELTEST/sources/CIELTEST/mappings/303");
+		oclMapping.setUpdatedOn(dateFormat.parse("2008-02-18T09:10:16Z"));
+
+		Item item = saver.saveMapping(new CacheService(conceptService, oclConceptService), update, oclMapping);
+		assertThat(item, hasProperty("state", equalTo(ItemState.ADDED)));
+		importService.saveItem(item);
+
+		item = saver.saveMapping(new CacheService(conceptService, oclConceptService), update, oclMapping);
+		assertThat(item, hasProperty("state", equalTo(ItemState.UP_TO_DATE)));
+		importService.saveItem(item);
+
+		oclMapping.setUpdatedOn(dateFormat.parse("2009-02-18T09:10:16Z"));
+		item = saver.saveMapping(new CacheService(conceptService, oclConceptService), update, oclMapping);
+		assertThat(item, hasProperty("state", equalTo(ItemState.UPDATED)));
+	}
+
 	@Test
 	public void isMappingUpToDate_shouldReturnIfMappingUpdateOnIsAfter() throws Exception{
 		Import update = importService.getLastImport();
